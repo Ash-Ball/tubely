@@ -3,40 +3,16 @@ import { respondWithJSON } from "./json";
 import { getVideo, updateVideo } from "../db/videos";
 import type { ApiConfig } from "../config";
 import type { BunRequest } from "bun";
-import { BadRequestError, NotFoundError, UserForbiddenError } from "./errors";
+import { BadRequestError, UserForbiddenError } from "./errors";
 
 const MAX_UPLOAD_SIZE = 10 << 20
 
 type Thumbnail = {
-  data: ArrayBuffer;
+  data: string;
   mediaType: string;
 };
 
-const videoThumbnails: Map<string, Thumbnail> = new Map();
 
-export async function handlerGetThumbnail(cfg: ApiConfig, req: BunRequest) {
-  const { videoId } = req.params as { videoId?: string };
-  if (!videoId) {
-    throw new BadRequestError("Invalid video ID");
-  }
-
-  const video = getVideo(cfg.db, videoId);
-  if (!video) {
-    throw new NotFoundError("Couldn't find video");
-  }
-
-  const thumbnail = videoThumbnails.get(videoId);
-  if (!thumbnail) {
-    throw new NotFoundError("Thumbnail not found");
-  }
-
-  return new Response(thumbnail.data, {
-    headers: {
-      "Content-Type": thumbnail.mediaType,
-      "Cache-Control": "no-store",
-    },
-  });
-}
 
 export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
   const { videoId } = req.params as { videoId?: string };
@@ -56,8 +32,10 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
     throw new BadRequestError("Thumbnail file missing")
   }
 
+  const arrBuffer = await media.arrayBuffer()
+
   const thumbnail: Thumbnail = {
-    data: await media.arrayBuffer(),
+    data: Buffer.from(arrBuffer).toString("base64"),
     mediaType: media.type
   }
 
@@ -67,8 +45,8 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
     throw new UserForbiddenError("Current user is not allowed to access this resource")
   }
 
-  videoThumbnails.set(video.id, thumbnail)
-  video.thumbnailURL = `http://localhost:${cfg.port}/api/thumbnails/${video.id}`
+
+  video.thumbnailURL = `data:<${thumbnail.mediaType}>;base64,<${thumbnail.data}>`
 
   updateVideo(cfg.db, video)
 
