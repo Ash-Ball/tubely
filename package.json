@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "jsonwebtoken": "^9.0.2"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts"
   }
 }

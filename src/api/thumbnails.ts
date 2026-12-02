@@ -4,13 +4,11 @@ import { getVideo, updateVideo } from "../db/videos";
 import type { ApiConfig } from "../config";
 import type { BunRequest } from "bun";
 import { BadRequestError, UserForbiddenError } from "./errors";
+import path from "node:path";
+import { bundlerModuleNameResolver } from "typescript";
 
 const MAX_UPLOAD_SIZE = 10 << 20
 
-type Thumbnail = {
-  data: string;
-  mediaType: string;
-};
 
 
 
@@ -27,26 +25,25 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
 
   const data = await req.formData()
   const media = data.get("thumbnail")
-
   if (!(media instanceof File)){
     throw new BadRequestError("Thumbnail file missing")
   }
 
-  const arrBuffer = await media.arrayBuffer()
-
-  const thumbnail: Thumbnail = {
-    data: Buffer.from(arrBuffer).toString("base64"),
-    mediaType: media.type
-  }
-
   const video = getVideo(cfg.db, req.params.videoId)
-
   if (video?.userID !== userID) {
     throw new UserForbiddenError("Current user is not allowed to access this resource")
   }
 
+  const ALLOWED_THUMB_TYPES = ['image/png', 'image/jpeg']
+  if (!ALLOWED_THUMB_TYPES.includes(media.type)){
+    throw new BadRequestError(`Thumbnail media type ${media.type} is not valid`)
+  }
+  const extention = media.type.split('/')
+  const thumbFileName = `${video.id}.${extention[1]}`
+  const thumbPath = path.join(cfg.assetsRoot, thumbFileName)
+  video.thumbnailURL = `http://localhost:${cfg.port}/assets/${thumbFileName}`
 
-  video.thumbnailURL = `data:<${thumbnail.mediaType}>;base64,<${thumbnail.data}>`
+  Bun.write(thumbPath, media)
 
   updateVideo(cfg.db, video)
 
