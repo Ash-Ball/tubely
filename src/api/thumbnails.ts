@@ -6,8 +6,10 @@ import type { BunRequest } from "bun";
 import { BadRequestError, UserForbiddenError } from "./errors";
 import path from "node:path";
 import { bundlerModuleNameResolver } from "typescript";
+import { randomBytes } from "node:crypto";
 
 const MAX_UPLOAD_SIZE = 10 << 20
+const ALLOWED_THUMB_TYPES = ['image/png', 'image/jpeg']
 
 
 
@@ -34,12 +36,12 @@ export async function handlerUploadThumbnail(cfg: ApiConfig, req: BunRequest) {
     throw new UserForbiddenError("Current user is not allowed to access this resource")
   }
 
-  const ALLOWED_THUMB_TYPES = ['image/png', 'image/jpeg']
+  
   if (!ALLOWED_THUMB_TYPES.includes(media.type)){
     throw new BadRequestError(`Thumbnail media type ${media.type} is not valid`)
   }
   const extention = media.type.split('/')
-  const thumbFileName = `${video.id}.${extention[1]}`
+  const thumbFileName = `${randomBytes(32).toString("base64url")}.${extention[1]}`
   const thumbPath = path.join(cfg.assetsRoot, thumbFileName)
   video.thumbnailURL = `http://localhost:${cfg.port}/assets/${thumbFileName}`
 
