@@ -40,17 +40,23 @@ export function makeJWT(userID: string, secret: string, expiresIn: number) {
 }
 
 export function validateJWT(tokenString: string, tokenSecret: string) {
+  try{
   const decoded = jwt.verify(tokenString, tokenSecret) as jwt.JwtPayload;
 
-  if (decoded.iss !== ACCESS_TOKEN_ISSUER) {
-    throw new UserNotAuthenticatedError("Invalid issuer");
-  }
+    if (decoded.iss !== ACCESS_TOKEN_ISSUER) {
+      throw new UserNotAuthenticatedError("Invalid issuer");
+    }
 
-  const userID = decoded.sub;
-  if (!userID) {
-    throw new UserNotAuthenticatedError("Missing subject (user ID)");
+    const userID = decoded.sub;
+    if (!userID) {
+      throw new UserNotAuthenticatedError("Missing subject (user ID)");
+    }
+    return userID;
+  } catch (err) {
+    if (err instanceof Error) {
+      throw new UserNotAuthenticatedError(err.message)
+    }
   }
-  return userID;
 }
 
 export function getBearerToken(headers: Headers) {

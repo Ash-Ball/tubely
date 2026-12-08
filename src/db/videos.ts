@@ -148,3 +148,5 @@ export function deleteVideo(db: Database, id: string): void {
   `;
   db.run(sql, [id]);
 }
+
+
